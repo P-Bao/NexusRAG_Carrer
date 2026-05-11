@@ -1,0 +1,275 @@
+global:
+  namespace: nexusrag-system
+  imagePullPolicy: IfNotPresent
+  hostIP: "10.170.100.221"
+
+imageRegistry: ""
+
+backend:
+  enabled: true
+  name: "nexusrag-backend"
+  image:
+    repository: "nexusrag-backend"
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  containerPort: 8080
+  servicePort: 8080
+  replicas: 1
+  annotations: {}
+  labels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+  persistence:
+    enabled: true
+    uploads:
+      size: 20Gi
+      storageClass: "local-path"
+      accessMode: ReadWriteOnce
+    data:
+      size: 10Gi
+      storageClass: "local-path"
+      accessMode: ReadWriteOnce
+
+  resources:
+    requests:
+      cpu: "1"
+      memory: "4Gi"
+    limits:
+      cpu: "4"
+      memory: "12Gi"
+
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    cpu:
+      enabled: true
+      targetUtilization: 75
+    memory:
+      enabled: false
+      targetUtilization: 80
+    behavior:
+      scaleUp:
+        stabilizationWindowSeconds: 120
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 120
+      scaleDown:
+        stabilizationWindowSeconds: 300
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 120
+
+  nodePort:
+    enabled: true
+    port: 30080
+
+  probes:
+    startup:
+      enabled: true
+      path: /health
+      initialDelaySeconds: 30
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 30
+    readiness:
+      enabled: true
+      path: /health
+      initialDelaySeconds: 15
+      periodSeconds: 10
+      timeoutSeconds: 5
+    liveness:
+      enabled: true
+      path: /health
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      timeoutSeconds: 10
+
+frontend:
+  enabled: true
+  name: "nexusrag-frontend"
+  image:
+    repository: "nexusrag-frontend"
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  containerPort: 80
+  servicePort: 80
+  replicas: 1
+
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    cpu:
+      enabled: true
+      targetUtilization: 75
+    memory:
+      enabled: false
+      targetUtilization: 80
+    behavior:
+      scaleUp:
+        stabilizationWindowSeconds: 60
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 60
+      scaleDown:
+        stabilizationWindowSeconds: 300
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 120
+  annotations: {}
+  labels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+
+  nodePort:
+    enabled: true
+    port: 30000
+
+  probes:
+    startup:
+      enabled: false
+    readiness:
+      enabled: true
+      path: /nexus/
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+    liveness:
+      enabled: true
+      path: /nexus/
+      initialDelaySeconds: 10
+      periodSeconds: 30
+      timeoutSeconds: 3
+
+mcpServer:
+  enabled: true
+  name: "nexusrag-mcp-server"
+  image:
+    repository: "nexusrag-mcp-server"
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  containerPort: 8000
+  servicePort: 8000
+  replicas: 1
+
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    cpu:
+      enabled: true
+      targetUtilization: 75
+    memory:
+      enabled: false
+      targetUtilization: 80
+    behavior:
+      scaleUp:
+        stabilizationWindowSeconds: 60
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 60
+      scaleDown:
+        stabilizationWindowSeconds: 300
+        policies:
+          - type: Pods
+            value: 1
+            periodSeconds: 120
+  annotations: {}
+  labels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  nodePort:
+    enabled: false
+    port: 30003
+
+  probes:
+    startup:
+      enabled: false
+    readiness:
+      enabled: false
+    liveness:
+      enabled: false
+
+externalServices:
+  postgres:
+    enabled: true
+    name: "nexusrag-postgres"
+    host: ""
+    port: 5433
+  chromadb:
+    enabled: true
+    name: "nexusrag-chromadb"
+    host: ""
+    port: 8002
+  ollama:
+    enabled: false
+    name: "nexusrag-ollama"
+    host: ""
+    port: 11434
+
+configmap:
+  enabled: true
+  data:
+    DATABASE_URL: "postgresql+asyncpg://postgres:postgres@nexusrag-postgres:5433/nexusrag"
+    CHROMA_HOST: "nexusrag-chromadb"
+    CHROMA_PORT: "8002"
+    ROOT_PATH: "/nexus"
+    CORS_ORIGINS: '["https://aitools.ptit.edu.vn"]'
+    LLM_PROVIDER: "gemini"
+    LLM_MODEL_FAST: "gemini-2.5-flash"
+    LLM_THINKING_LEVEL: "medium"
+    LLM_MAX_OUTPUT_TOKENS: "8192"
+    KG_EMBEDDING_PROVIDER: "gemini"
+    KG_EMBEDDING_MODEL: "gemini-embedding-001"
+    KG_EMBEDDING_DIMENSION: "3072"
+    NEXUSRAG_ENABLED: "true"
+    NEXUSRAG_ENABLE_KG: "true"
+    NEXUSRAG_KG_LANGUAGE: "English"
+    NEXUSRAG_KG_ENTITY_TYPES: '["Organization","Person","Product","Location","Event","Financial_Metric","Technology","Date","Regulation"]'
+    NEXUSRAG_ENABLE_IMAGE_EXTRACTION: "true"
+    NEXUSRAG_ENABLE_IMAGE_CAPTIONING: "true"
+    NEXUSRAG_EMBEDDING_MODEL: "BAAI/bge-m3"
+    NEXUSRAG_RERANKER_MODEL: "BAAI/bge-reranker-v2-m3"
+    NEXUSRAG_CHUNK_MAX_TOKENS: "512"
+    NEXUSRAG_VECTOR_PREFETCH: "20"
+    NEXUSRAG_RERANKER_TOP_K: "8"
+    NEXUSRAG_MIN_RELEVANCE_SCORE: "0.15"
+    NEXUSRAG_DEDUP_ENABLED: "true"
+    NEXUSRAG_DEDUP_MIN_CHUNK_LENGTH: "50"
+    NEXUSRAG_DEDUP_NEAR_THRESHOLD: "0.85"
+
+secrets:
+  envSecretName: "nexusrag-secrets"
+
+ingress:
+  # Ingress is intentionally disabled in Helm.
+  # Nginx reverse proxy is configured manually via Docker Compose
+  # to prevent overlapping port conflicts on the host.
+  enabled: false

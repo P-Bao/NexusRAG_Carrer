@@ -1,0 +1,27 @@
+{{- if .Values.backend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.backend.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.backend.name }}
+    app.kubernetes.io/component: backend
+spec:
+  {{- if .Values.backend.nodePort.enabled }}
+  type: NodePort
+  {{- else }}
+  type: ClusterIP
+  {{- end }}
+  ports:
+    - name: http
+      port: {{ .Values.backend.servicePort }}
+      targetPort: {{ .Values.backend.containerPort }}
+      protocol: TCP
+      {{- if .Values.backend.nodePort.enabled }}
+      nodePort: {{ .Values.backend.nodePort.port }}
+      {{- end }}
+  selector:
+    {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.backend.name "Release" .Release) | nindent 4 }}
+{{- end }}

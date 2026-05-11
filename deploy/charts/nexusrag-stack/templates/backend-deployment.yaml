@@ -1,0 +1,133 @@
+{{- if .Values.backend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.backend.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.backend.name }}
+    app.kubernetes.io/component: backend
+  {{- with .Values.backend.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if not .Values.backend.autoscaling.enabled }}
+  replicas: {{ .Values.backend.replicas | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.backend.name "Release" .Release) | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.backend.name "Release" .Release) | nindent 8 }}
+        app.kubernetes.io/component: backend
+        {{- range $k, $v := .Values.backend.labels }}
+        {{ $k }}: {{ $v | quote }}
+        {{- end }}
+      annotations:
+        checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      restartPolicy: Always
+      {{- with .Values.backend.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backend.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backend.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.backend.name }}
+          image: {{ include "nexusrag-stack.image" (dict "registry" .Values.imageRegistry "repo" .Values.backend.image.repository "tag" .Values.backend.image.tag) }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy | default .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.containerPort }}
+              protocol: TCP
+          envFrom:
+            {{- if .Values.secrets.envSecretName }}
+            - secretRef:
+                name: {{ .Values.secrets.envSecretName }}
+                optional: true
+            {{- end }}
+            {{- if .Values.configmap.enabled }}
+            - configMapRef:
+                name: nexusrag-config
+                optional: true
+            {{- end }}
+          resources:
+            requests:
+              {{- if .Values.backend.resources.requests.cpu }}
+              cpu: {{ .Values.backend.resources.requests.cpu | quote }}
+              {{- end }}
+              {{- if .Values.backend.resources.requests.memory }}
+              memory: {{ .Values.backend.resources.requests.memory | quote }}
+              {{- end }}
+            limits:
+              {{- if .Values.backend.resources.limits.cpu }}
+              cpu: {{ .Values.backend.resources.limits.cpu | quote }}
+              {{- end }}
+              {{- if .Values.backend.resources.limits.memory }}
+              memory: {{ .Values.backend.resources.limits.memory | quote }}
+              {{- end }}
+          {{- if .Values.backend.probes.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.startup.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.backend.probes.startup.initialDelaySeconds | default 30 }}
+            periodSeconds: {{ .Values.backend.probes.startup.periodSeconds | default 10 }}
+            failureThreshold: {{ .Values.backend.probes.startup.failureThreshold | default 30 }}
+            timeoutSeconds: {{ .Values.backend.probes.startup.timeoutSeconds | default 5 }}
+          {{- end }}
+          {{- if .Values.backend.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.backend.probes.readiness.initialDelaySeconds | default 15 }}
+            periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds | default 10 }}
+            timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds | default 5 }}
+          {{- end }}
+          {{- if .Values.backend.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.backend.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.backend.probes.liveness.initialDelaySeconds | default 60 }}
+            periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds | default 30 }}
+            timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds | default 10 }}
+          {{- end }}
+          volumeMounts:
+            {{- if .Values.backend.persistence.enabled }}
+            - name: uploads
+              mountPath: /app/backend/uploads
+            - name: data
+              mountPath: /app/backend/data
+            {{- end }}
+            - name: logs
+              mountPath: /app/backend/logs
+      volumes:
+        {{- if .Values.backend.persistence.enabled }}
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: {{ .Values.backend.name }}-uploads
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.backend.name }}-data
+        {{- end }}
+        - name: logs
+          emptyDir: {}
+{{- end }}

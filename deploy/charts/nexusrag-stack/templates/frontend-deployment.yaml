@@ -1,0 +1,90 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.frontend.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.frontend.name }}
+    app.kubernetes.io/component: frontend
+  {{- with .Values.frontend.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if not .Values.frontend.autoscaling.enabled }}
+  replicas: {{ .Values.frontend.replicas | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.frontend.name "Release" .Release) | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.frontend.name "Release" .Release) | nindent 8 }}
+        app.kubernetes.io/component: frontend
+        {{- range $k, $v := .Values.frontend.labels }}
+        {{ $k }}: {{ $v | quote }}
+        {{- end }}
+    spec:
+      restartPolicy: Always
+      {{- with .Values.frontend.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.frontend.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.frontend.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.frontend.name }}
+          image: {{ include "nexusrag-stack.image" (dict "registry" .Values.imageRegistry "repo" .Values.frontend.image.repository "tag" .Values.frontend.image.tag) }}
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy | default .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.frontend.containerPort }}
+              protocol: TCP
+          resources:
+            requests:
+              {{- if .Values.frontend.resources.requests.cpu }}
+              cpu: {{ .Values.frontend.resources.requests.cpu | quote }}
+              {{- end }}
+              {{- if .Values.frontend.resources.requests.memory }}
+              memory: {{ .Values.frontend.resources.requests.memory | quote }}
+              {{- end }}
+            limits:
+              {{- if .Values.frontend.resources.limits.cpu }}
+              cpu: {{ .Values.frontend.resources.limits.cpu | quote }}
+              {{- end }}
+              {{- if .Values.frontend.resources.limits.memory }}
+              memory: {{ .Values.frontend.resources.limits.memory | quote }}
+              {{- end }}
+          {{- if .Values.frontend.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.frontend.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.frontend.probes.readiness.initialDelaySeconds | default 5 }}
+            periodSeconds: {{ .Values.frontend.probes.readiness.periodSeconds | default 10 }}
+            timeoutSeconds: {{ .Values.frontend.probes.readiness.timeoutSeconds | default 3 }}
+          {{- end }}
+          {{- if .Values.frontend.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.frontend.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.frontend.probes.liveness.initialDelaySeconds | default 10 }}
+            periodSeconds: {{ .Values.frontend.probes.liveness.periodSeconds | default 30 }}
+            timeoutSeconds: {{ .Values.frontend.probes.liveness.timeoutSeconds | default 3 }}
+          {{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+{{- if and .Values.frontend.enabled .Values.backend.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: alias
+spec:
+  type: ExternalName
+  externalName: {{ .Values.backend.name }}.{{ .Values.global.namespace | default "nexusrag-system" }}.svc.cluster.local
+{{- end }}

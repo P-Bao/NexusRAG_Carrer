@@ -1,0 +1,106 @@
+{{- if .Values.externalServices.postgres.enabled }}
+{{- $pgHost := include "nexusrag-stack.externalHost" (dict "host" .Values.externalServices.postgres.host "globalIP" .Values.global.hostIP) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.externalServices.postgres.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-db
+spec:
+  type: ClusterIP
+  ports:
+    - name: tcp-postgres
+      port: {{ .Values.externalServices.postgres.port }}
+      targetPort: {{ .Values.externalServices.postgres.port }}
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: {{ .Values.externalServices.postgres.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-db
+subsets:
+  - addresses:
+      - ip: {{ $pgHost }}
+    ports:
+      - name: tcp-postgres
+        port: {{ .Values.externalServices.postgres.port }}
+        protocol: TCP
+{{- end }}
+
+{{- if .Values.externalServices.chromadb.enabled }}
+---
+{{- $chromaHost := include "nexusrag-stack.externalHost" (dict "host" .Values.externalServices.chromadb.host "globalIP" .Values.global.hostIP) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.externalServices.chromadb.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-vectordb
+spec:
+  type: ClusterIP
+  ports:
+    - name: http-chroma
+      port: {{ .Values.externalServices.chromadb.port }}
+      targetPort: {{ .Values.externalServices.chromadb.port }}
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: {{ .Values.externalServices.chromadb.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-vectordb
+subsets:
+  - addresses:
+      - ip: {{ $chromaHost }}
+    ports:
+      - name: http-chroma
+        port: {{ .Values.externalServices.chromadb.port }}
+        protocol: TCP
+{{- end }}
+
+{{- if .Values.externalServices.ollama.enabled }}
+---
+{{- $ollamaHost := include "nexusrag-stack.externalHost" (dict "host" .Values.externalServices.ollama.host "globalIP" .Values.global.hostIP) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.externalServices.ollama.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-llm
+spec:
+  type: ClusterIP
+  ports:
+    - name: http-ollama
+      port: {{ .Values.externalServices.ollama.port }}
+      targetPort: {{ .Values.externalServices.ollama.port }}
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: {{ .Values.externalServices.ollama.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/component: external-llm
+subsets:
+  - addresses:
+      - ip: {{ $ollamaHost }}
+    ports:
+      - name: http-ollama
+        port: {{ .Values.externalServices.ollama.port }}
+        protocol: TCP
+{{- end }}

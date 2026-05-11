@@ -1,0 +1,40 @@
+{{- if and .Values.backend.enabled .Values.backend.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.backend.name }}-uploads
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.backend.name }}
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - {{ .Values.backend.persistence.uploads.accessMode | default "ReadWriteOnce" }}
+  {{- if .Values.backend.persistence.uploads.storageClass }}
+  storageClassName: {{ .Values.backend.persistence.uploads.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.backend.persistence.uploads.size | default "10Gi" }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.backend.name }}-data
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.backend.name }}
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - {{ .Values.backend.persistence.data.accessMode | default "ReadWriteOnce" }}
+  {{- if .Values.backend.persistence.data.storageClass }}
+  storageClassName: {{ .Values.backend.persistence.data.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.backend.persistence.data.size | default "5Gi" }}
+{{- end }}

@@ -1,0 +1,79 @@
+{{- if .Values.mcpServer.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.mcpServer.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.mcpServer.name }}
+    app.kubernetes.io/component: mcp-server
+  {{- with .Values.mcpServer.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if not .Values.mcpServer.autoscaling.enabled }}
+  replicas: {{ .Values.mcpServer.replicas | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.mcpServer.name "Release" .Release) | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.mcpServer.name "Release" .Release) | nindent 8 }}
+        app.kubernetes.io/component: mcp-server
+        {{- range $k, $v := .Values.mcpServer.labels }}
+        {{ $k }}: {{ $v | quote }}
+        {{- end }}
+    spec:
+      restartPolicy: Always
+      {{- with .Values.mcpServer.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.mcpServer.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.mcpServer.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.mcpServer.name }}
+          image: {{ include "nexusrag-stack.image" (dict "registry" .Values.imageRegistry "repo" .Values.mcpServer.image.repository "tag" .Values.mcpServer.image.tag) }}
+          imagePullPolicy: {{ .Values.mcpServer.image.pullPolicy | default .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.mcpServer.containerPort }}
+              protocol: TCP
+          env:
+            - name: API_BASE_URL
+              value: "http://{{ .Values.backend.name }}:{{ .Values.backend.servicePort }}/nexus/api/v1"
+            - name: TRANSPORT
+              value: "http"
+            - name: PORT
+              value: {{ .Values.mcpServer.containerPort | quote }}
+          resources:
+            requests:
+              {{- if .Values.mcpServer.resources.requests.cpu }}
+              cpu: {{ .Values.mcpServer.resources.requests.cpu | quote }}
+              {{- end }}
+              {{- if .Values.mcpServer.resources.requests.memory }}
+              memory: {{ .Values.mcpServer.resources.requests.memory | quote }}
+              {{- end }}
+            limits:
+              {{- if .Values.mcpServer.resources.limits.cpu }}
+              cpu: {{ .Values.mcpServer.resources.limits.cpu | quote }}
+              {{- end }}
+              {{- if .Values.mcpServer.resources.limits.memory }}
+              memory: {{ .Values.mcpServer.resources.limits.memory | quote }}
+              {{- end }}
+{{- end }}

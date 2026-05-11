@@ -1,0 +1,27 @@
+{{- if .Values.mcpServer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.mcpServer.name }}
+  namespace: {{ .Values.global.namespace | default "nexusrag-system" }}
+  labels:
+    {{- include "nexusrag-stack.labels" . | nindent 4 }}
+    app.kubernetes.io/name: {{ .Values.mcpServer.name }}
+    app.kubernetes.io/component: mcp-server
+spec:
+  {{- if .Values.mcpServer.nodePort.enabled }}
+  type: NodePort
+  {{- else }}
+  type: ClusterIP
+  {{- end }}
+  ports:
+    - name: http
+      port: {{ .Values.mcpServer.servicePort }}
+      targetPort: {{ .Values.mcpServer.containerPort }}
+      protocol: TCP
+      {{- if .Values.mcpServer.nodePort.enabled }}
+      nodePort: {{ .Values.mcpServer.nodePort.port }}
+      {{- end }}
+  selector:
+    {{- include "nexusrag-stack.selectorLabels" (dict "name" .Values.mcpServer.name "Release" .Release) | nindent 4 }}
+{{- end }}
