@@ -19,6 +19,88 @@ from sqlalchemy import text, update
 from app.core.config import settings
 from app.core.database import engine, Base
 
+# MongoDB imports for cv-module and evaluation-module
+import motor.motor_asyncio
+from typing import Any
+
+# Global MongoDB clients
+_cv_mongo_client: motor.motor_asyncio.AsyncIOMotorClient | None = None
+_cv_mongo_db: motor.motor_asyncio.AsyncIOMotorDatabase | None = None
+_eval_mongo_client: motor.motor_asyncio.AsyncIOMotorClient | None = None
+_eval_mongo_db: motor.motor_asyncio.AsyncIOMotorDatabase | None = None
+
+# Redis import
+try:
+    import redis.asyncio as redis
+    _redis_client: redis.Redis | None = None
+except ImportError:
+    redis = None
+    _redis_client = None
+
+
+async def init_cv_mongodb() -> None:
+    """Initialize MongoDB connection for cv-module"""
+    global _cv_mongo_client, _cv_mongo_db
+    # Use settings from configuration
+    mongodb_uri = getattr(settings, 'MONGODB_ATLAS_URI', 'mongodb://localhost:27017')
+    mongodb_db = getattr(settings, 'MONGODB_DB_NAME', 'cv_interview_app')
+
+    _cv_mongo_client = motor.motor_asyncio.AsyncIOMotorClient(mongodb_uri)
+    _cv_mongo_db = _cv_mongo_client[mongodb_db]
+    logger.info(f"CV-module MongoDB connected to {mongodb_uri}/{mongodb_db}")
+
+
+async def close_cv_mongodb() -> None:
+    """Close MongoDB connection for cv-module"""
+    global _cv_mongo_client, _cv_mongo_db
+    if _cv_mongo_client is not None:
+        _cv_mongo_client.close()
+        _cv_mongo_client = None
+        _cv_mongo_db = None
+    logger.info("CV-module MongoDB connection closed")
+
+
+async def init_eval_mongodb() -> None:
+    """Initialize MongoDB connection for evaluation-module"""
+    global _eval_mongo_client, _eval_mongo_db
+    # Use settings from configuration
+    mongodb_uri = getattr(settings, 'MONGODB_ATLAS_URI', 'mongodb://localhost:27017')
+    mongodb_db = getattr(settings, 'MONGODB_DB_NAME', 'cv_interview_app')
+
+    _eval_mongo_client = motor.motor_asyncio.AsyncIOMotorClient(mongodb_uri)
+    _eval_mongo_db = _eval_mongo_client[mongodb_db]
+    logger.info(f"Evaluation-module MongoDB connected to {mongodb_uri}/{mongodb_db}")
+
+
+async def close_eval_mongodb() -> None:
+    """Close MongoDB connection for evaluation-module"""
+    global _eval_mongo_client, _eval_mongo_db
+    if _eval_mongo_client is not None:
+        _eval_mongo_client.close()
+        _eval_mongo_client = None
+        _eval_mongo_db = None
+    logger.info("Evaluation-module MongoDB connection closed")
+
+
+async def init_redis() -> None:
+    """Initialize Redis connection"""
+    global _redis_client
+    if redis is not None and hasattr(settings, 'REDIS_URL'):
+        _redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+        await _redis_client.ping()
+        logger.info("Redis connected")
+    else:
+        logger.info("Redis not configured or unavailable")
+
+
+async def close_redis() -> None:
+    """Close Redis connection"""
+    global _redis_client
+    if _redis_client is not None:
+        await _redis_client.aclose()
+        _redis_client = None
+    logger.info("Redis connection closed")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -38,14 +120,14 @@ async def lifespan(app: FastAPI):
                 if os.path.exists(schema_path):
                     with open(schema_path, "r", encoding="utf-8") as f:
                         schema_sql = f.read()
-                    
+
                     # Split and execute each statement to avoid asyncpg multi-statement issues
                     for statement in schema_sql.split(';'):
                         stmt = statement.strip()
                         if stmt:
                             await conn.execute(text(stmt))
                     logger.info("Database tables created from schema.sql")
-                    
+
                     # Stamp the alembic version
                     await conn.execute(text("INSERT INTO public.alembic_version (version_num) VALUES ('2047460692d0') ON CONFLICT DO NOTHING;"))
                 else:
@@ -84,9 +166,33 @@ async def lifespan(app: FastAPI):
                 logger.warning(f"Recovered {len(stale_ids)} stale documents: {stale_ids}")
     else:
         logger.info("AUTO_CREATE_TABLES=false — skipping auto-migration")
+
+    # Initialize connections for integrated modules
+    logger.info("Starting integrated modules connections...")
+
+    # Initialize MongoDB for cv-module
+    await init_cv_mongodb()
+
+    # Initialize MongoDB for evaluation-module
+    await init_eval_mongodb()
+
+    # Initialize Redis (used by cv-module)
+    await init_redis()
+
+    logger.info("All integrated modules connections initialized")
+
     yield
+
     logger.info("Shutting down...")
+
+    # Close connections in reverse order
+    await close_redis()
+    await close_eval_mongodb()
+    await close_cv_mongodb()
+
+    logger.info("Closing database connections...")
     await engine.dispose()
+    logger.info("Database connections closed")
 
 
 app = FastAPI(

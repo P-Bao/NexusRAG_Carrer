@@ -2,14 +2,18 @@
 # ============================================
 
 # Web framework
-fastapi>=0.104.0
-uvicorn[standard]>=0.24.0
-python-multipart>=0.0.6
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
 
 # Database
 sqlalchemy[asyncio]>=2.0.23
 asyncpg>=0.29.0
 alembic>=1.12.0
+
+# MongoDB for CV and evaluation modules
+motor>=3.4.0
+pymongo>=4.7.0
 
 # Vector store
 chromadb>=0.4.22
@@ -37,8 +41,18 @@ lightrag-hku>=1.0.0
 
 # Utilities
 python-dotenv>=1.0.0
-pydantic>=2.5.0
-pydantic-settings>=2.1.0
-httpx>=0.25.0
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+httpx>=0.27.0
 aiofiles>=23.2.1
 Pillow>=10.0.0
+redis>=5.0.0
+tqdm
+
+# CareerPathKG dependencies
+matplotlib>=3.8.0
+numpy>=1.26.0
+pandas>=2.2.0
+requests>=2.31.0
+torch>=2.2.0
+transformers>=4.40.0

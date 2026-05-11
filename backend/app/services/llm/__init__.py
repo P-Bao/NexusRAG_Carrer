@@ -42,8 +42,18 @@ def get_llm_provider() -> LLMProvider:
             host=settings.OLLAMA_HOST,
             model=settings.OLLAMA_MODEL,
         )
-
-    raise ValueError(f"Unknown LLM_PROVIDER: {provider!r}. Supported: gemini, ollama")
+        
+    if provider == "openrouter":
+        from app.services.llm.openrouter import OpenRouterLLMProvider
+ 
+        if not settings.OPENROUTER_API_KEY:
+            raise ValueError("OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter")
+        return OpenRouterLLMProvider(
+            api_key=settings.OPENROUTER_API_KEY,
+            model=settings.LLM_MODEL_FAST,
+        )
+        
+    raise ValueError(f"Unknown LLM_PROVIDER: {provider!r}. Supported: gemini, ollama, openrouter")
 
 
 @lru_cache

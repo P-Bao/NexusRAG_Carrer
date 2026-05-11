@@ -2,6 +2,20 @@
 # Usage: cp .env.example .env && docker compose up -d
 
 services:
+  redis:
+    image: redis:8.6.2-alpine
+    container_name: nexusrag-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - nexusrag_redis_data:/data
+    command: [ "redis-server", "--appendonly", "yes" ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:15-alpine
     container_name: nexusrag-postgres
@@ -14,7 +28,7 @@ services:
     volumes:
       - nexusrag_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -36,6 +50,8 @@ services:
       dockerfile: Dockerfile.backend
     container_name: nexusrag-backend
     depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       chromadb:
@@ -44,18 +60,20 @@ services:
     environment:
       # Override for Docker internal networking
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/nexusrag
+      REDIS_URL: redis://redis:6379
       CHROMA_HOST: chromadb
       CHROMA_PORT: 8000
       ROOT_PATH: /nexus
-      CORS_ORIGINS: '["https://aitools.ptit.edu.vn", "http://localhost:3000"]'
+      # CORS_ORIGINS: '["https://aitools.ptit.edu.vn", "http://localhost:3000"]'
     volumes:
       - nexusrag_uploads:/app/backend/uploads
       - nexusrag_data:/app/backend/data
+      - ./backend/data/carrer_path:/app/backend/data/carrer_path:ro
       - ./backend/logs:/app/backend/logs
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
       interval: 10s
       timeout: 15s
       retries: 20
@@ -80,20 +98,20 @@ services:
     ports:
       - "8003:8000"
     restart: unless-stopped
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    container_name: nexusrag-frontend
-    depends_on:
-      backend:
-        condition: service_healthy
-    ports:
-      - "3000:80"
-    restart: unless-stopped
+  # frontend:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.frontend
+  #   container_name: nexusrag-frontend
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+  #   ports:
+  #     - "3000:80"
+  #   restart: unless-stopped
 
 volumes:
+  nexusrag_redis_data:
   nexusrag_postgres_data:
   nexusrag_chroma_data:
   nexusrag_uploads:

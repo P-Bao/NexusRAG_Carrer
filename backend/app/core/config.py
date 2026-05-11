@@ -21,7 +21,17 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = Field(default="postgresql+asyncpg://postgres:postgres@localhost:5433/nexusrag")
 
-    # LLM Provider: "gemini" | "ollama"
+    # MongoDB for CV and evaluation modules (separate from NexusRAG core)
+    MONGODB_ATLAS_URI: str = Field(default="mongodb://localhost:27017")
+    MONGODB_DB_NAME: str = Field(default="cv_interview_app")
+
+    # Redis for session/task tracking (used by cv-module)
+    REDIS_URL: str = Field(default="redis://localhost:6379")
+
+    # LLM Provider: "gemini" | "ollama" | "openrouter"
+    # Chuyển provider: comment block này, uncomment block kia
+    # ===========================================
+
     LLM_PROVIDER: str = Field(default="gemini")
 
     # Google AI
@@ -31,6 +41,9 @@ class Settings(BaseSettings):
     OLLAMA_HOST: str = Field(default="http://localhost:11434")
     OLLAMA_MODEL: str = Field(default="gemma3:12b")
     OLLAMA_ENABLE_THINKING: bool = Field(default=False)
+    
+    # OpenRouter
+    OPENROUTER_API_KEY: str = Field(default="")
 
     # LLM (fast model for chat + KG extraction — used when provider=gemini)
     LLM_MODEL_FAST: str = Field(default="gemini-2.5-flash")
