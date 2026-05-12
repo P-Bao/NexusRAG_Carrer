@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     LLM_MAX_OUTPUT_TOKENS: int = Field(default=8192)
 
     # KG Embedding provider (can differ from LLM provider)
-    KG_EMBEDDING_PROVIDER: str = Field(default="gemini")
+    KG_EMBEDDING_PROVIDER: str = Field(default="sentence_transformers")
     KG_EMBEDDING_MODEL: str = Field(default="gemini-embedding-001")
     KG_EMBEDDING_DIMENSION: int = Field(default=3072)
 
